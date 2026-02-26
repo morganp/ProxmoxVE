@@ -5,16 +5,55 @@
 # License: MIT | https://github.com/community-scripts/ProxmoxVE/raw/main/LICENSE
 # Source: https://brew.sh | Github: https://github.com/Homebrew/brew
 
-source /dev/stdin <<<"$FUNCTIONS_FILE_PATH"
-color
-verb_ip6
-catch_errors
-setting_up_container
-network_check
-update_os
+function header_info {
+  clear
+  cat <<"EOF"
+    __  __                     __
+   / / / /___  ____ ___  ___  / /_  ________ _      __
+  / /_/ / __ \/ __ `__ \/ _ \/ __ \/ ___/ _ \ | /| / /
+ / __  / /_/ / / / / / /  __/ /_/ / /  /  __/ |/ |/ /
+/_/ /_/\____/_/ /_/ /_/\___/_.___/_/   \___/|__/|__/
+   (Linuxbrew)
+
+EOF
+}
+set -eEuo pipefail
+YW=$(echo "\033[33m")
+BL=$(echo "\033[36m")
+RD=$(echo "\033[01;31m")
+BGN=$(echo "\033[4;92m")
+GN=$(echo "\033[1;92m")
+DGN=$(echo "\033[32m")
+CL=$(echo "\033[m")
+CM="${GN}✓${CL}"
+BFR="\\r\\033[K"
+HOLD="-"
+
+msg_info() {
+  local msg="$1"
+  echo -ne " ${HOLD} ${YW}${msg}..."
+}
+
+msg_ok() {
+  local msg="$1"
+  echo -e "${BFR} ${CM} ${GN}${msg}${CL}"
+}
+
+msg_error() {
+  local msg="$1"
+  echo -e "${BFR} ${RD}✗ ${msg}${CL}"
+}
+
+# Telemetry
+source <(curl -fsSL https://raw.githubusercontent.com/community-scripts/ProxmoxVE/main/misc/api.func) 2>/dev/null || true
+declare -f init_tool_telemetry &>/dev/null && init_tool_telemetry "homebrew" "addon"
+
+header_info
+
+whiptail --backtitle "Proxmox VE Helper Scripts" --title "Homebrew (Linuxbrew) Installer" --yesno "This Will Install Homebrew (Linuxbrew) on this LXC Container. Proceed?" 10 58
 
 msg_info "Installing Dependencies"
-$STD apt-get install -y build-essential git curl file procps
+apt-get install -y build-essential git curl file procps &>/dev/null
 msg_ok "Installed Dependencies"
 
 msg_info "Detecting Non-Root User"
@@ -36,7 +75,7 @@ usermod -aG linuxbrew "$BREW_USER"
 msg_ok "Set Up Homebrew Prefix"
 
 msg_info "Installing Homebrew"
-$STD su - "$BREW_USER" -c 'NONINTERACTIVE=1 /bin/bash -c "$(curl -fsSL https://raw.githubusercontent.com/Homebrew/install/HEAD/install.sh)"'
+su - "$BREW_USER" -c 'NONINTERACTIVE=1 /bin/bash -c "$(curl -fsSL https://raw.githubusercontent.com/Homebrew/install/HEAD/install.sh)"' &>/dev/null
 msg_ok "Installed Homebrew"
 
 msg_info "Configuring Shell Integration"
@@ -64,6 +103,4 @@ msg_info "Verifying Installation"
 su - "$BREW_USER" -c 'brew --version'
 msg_ok "Homebrew Verified"
 
-motd_ssh
-customize
-cleanup_lxc
+echo -e "Successfully Installed!! Homebrew is ready for user ${BL}${BREW_USER}${CL}"
